@@ -1,50 +1,87 @@
 # Notant
 
-A private study library with a custom browser interface and a separate Streamlit pilot. Log in, choose or create a subject, upload a PDF or UTF-8 text file, then check the files to use for a question. On the custom website, file import and search run in the browser; asking sends the question and up to five matching excerpts (including source filenames) to **Groq `openai/gpt-oss-20b`**. No other model or extension is used. PDF sources include physical page numbers. Search matches words rather than embedding meanings; use terminology from the notes for the best results.
+**Official website: [notant.onrender.com](https://notant.onrender.com)** · [Try the sample shelf without signing in](https://notant.onrender.com/static/preview/index.html)
 
-**CI and hosting:** See [Deploy with GitHub Actions and Render](docs/deploy.md) for the first-release checklist, required environment variables, free-tier limits and rollback. No public service is created by running the local preview.
+Notant helps students ask questions about **their own course notes**. Choose a subject, add your PDFs or text files, then check the readings you want to study. Notant searches just those files and presents answers as separate cards with citations you can open and check against the original passages.
 
-## Custom website preview (no Streamlit)
+## Your first study session
 
-Use Python 3.11–3.13. One-time setup: create a virtual environment with `python3 -m venv .venv` and install `requirements-web.txt` with `.venv/bin/python -m pip install -r requirements-web.txt` (or `uv pip install --python .venv/bin/python -r requirements-web.txt`). Launch from this directory:
+1. **Sign in with a verified email.** Create an account and follow the confirmation link, or use the sample shelf above to explore a collection with prepared answers.
+2. **Choose or create a subject.** For example, create *Physics* to keep lab notes separate from readings for other classes.
+3. **Add your notes.** Drag files onto the **Source shelf** or use the file picker, then click **Save to this browser**. Choosing files only stages them. The website accepts text-based PDFs and UTF-8 `.txt` files, up to **50 MB per file**.
+4. **Check the files you want to use.** Use the filename search to find a reading. A file can stay on the shelf without being included in your next question.
+5. **Ask and check the evidence.** Open a numbered citation on an answer card to read its supporting passage. PDF citations use the physical page number, which can differ from the number printed on the page.
+
+**Try it:** Save a file called `pendulum-lab.txt` containing `The Cedar pendulum period was 3.7 seconds.` Add it, check it, and ask *“What period did we measure for the Cedar pendulum?”* Look for **3.7 seconds**, then open the citation to verify the measurement. To compare two experiments, add a second lab note and check both files.
+
+## Where your data goes
+
+| Action | What happens |
+| --- | --- |
+| Sign in | Supabase verifies your email account. The website uses an HTTP-only session cookie; the server holds the session. |
+| Save or search notes | PDF text extraction and keyword search run in the browser. IndexedDB stores your subjects, filenames, extracted text and page references for that account. Importing a file does **not** upload the original to Notant, Supabase or Groq. |
+| Ask a question | The browser selects up to **five matching passages from checked files**. Notant sends the question, excerpts and source metadata to Groq, which runs `openai/gpt-oss-20b`. The server does not store this as a note library. AI answers can be mistaken: check the cited text. |
+| Send feedback | The feedback inbox stores the category, message, account ID, timestamp and review status. It does not attach your notes. The configured administrator can review and reopen submissions, not browse students’ shelves. |
+
+**An account is not a cloud backup.** Return with the same account, browser profile and site address to see your shelf. A different device, private window, cleared site data, or a switch from `localhost` to the official site can give you an empty shelf. Keep your original files. Account scoping is not encryption against someone who can access your browser profile; use separate profiles on shared computers.
+
+## Common questions
+
+- **Why didn’t my note answer the question?** Check that you clicked **Save to this browser** and selected the file. Retrieval matches words rather than meanings, so try a term used in the reading. A scan with no selectable text may need OCR before import.
+- **Why is the first visit slow, or why was I signed out?** The free Render service can sleep when idle. A new server process clears sign-in sessions, not your browser shelf or the hosted feedback inbox.
+- **Where can I request a feature?** Sign in and use **Feedback & feature requests** in the footer. Please don’t include passwords, API keys or private course material in the message.
+
+## Run the website locally
+
+The hosted app is **FastAPI**, not Streamlit. It serves HTML, CSS, JavaScript and a vendored copy of PDF.js; no frontend build or runtime CDN is required. Use Python **3.11–3.13** (CI uses 3.13). From a terminal on macOS or Linux:
 
 ```sh
-APP_BASE_URL=http://127.0.0.1:18700 .venv/bin/python -m uvicorn web.server:app --host 127.0.0.1 --port 18700 --no-access-log
-```
-
-Open **http://127.0.0.1:18700**. `--no-access-log` keeps one-time email-link tokens out of request logs. Use the **same hostname** when opening confirmation emails. No Streamlit server, JavaScript build step, or public domain is needed.
-
-**Where notes live:** The website keeps the study shelf (subjects, filenames, extracted text and page numbers) in IndexedDB in the student's browser profile, scoped to the verified Supabase account ID. Adding a file or searching the shelf does not upload the original. Asking sends the question and up to five matching excerpts to Notant and then Groq. The web server does not save this request as a note library. Supabase handles identity, not file sync.
-
-Use the same account, browser profile and site address to return to a shelf. Clearing site data, using a private window, or changing device/domain can leave the shelf empty. Keep the original files; there is no sync or backup in this version. Account scoping is an app-level filter, not encryption against someone with access to the browser profile. For shared computers use separate browser profiles. Previous `.study-data/web-preview.sqlite3` data is left untouched but is **not loaded or migrated**; add original files again in the browser. The Streamlit fallback still uses its own server-side SQLite file.
-
-**Feedback inbox:** Signed-in users can open *Feedback & feature requests* in the footer. Only the chosen category, message, account ID and timestamp are saved (not notes or email). The inbox at `/admin/feedback` is restricted to the verified Supabase UUID configured server-side as `NOTANT_ADMIN_USER_ID`; unset means no administrator. Restart after changing it. This grants no access to note libraries. For direct maintenance, the operator can review entries locally with `sqlite3 -readonly .study-data/feedback.sqlite3 'SELECT created_at, kind, message FROM feedback ORDER BY id DESC;'`. The database is created on the first submission. `NOTANT_FEEDBACK_DB` overrides the local SQLite path. On Render, use `NOTANT_FEEDBACK_DATABASE_URL` for private PostgreSQL feedback storage instead of the ephemeral disk. Restarting the single-process preview invalidates sign-in sessions, not browser shelves or saved feedback.
-
-Login with an existing verified account doesn't require new email templates. For new registrations and password resets in a **development** Supabase project, allow-list the exact preview URL. The email link must target the preview with `?token_hash=...&type=signup` or `type=recovery`. If your templates use `{{ .SiteURL }}` pointing to the pilot, use `{{ .RedirectTo }}` on a dev project where each client passes its own approved `APP_BASE_URL`. Don't change a shared production Site URL to localhost.
-
-## Streamlit fallback
-
-Use Python 3.11–3.13 in this directory:
-
-```sh
+git clone https://github.com/RakeshKonkimalla/Notant.git
+cd Notant
 python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1
+source .venv/bin/activate
+python -m pip install -r requirements-web.txt
 ```
 
-Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `APP_BASE_URL` and `GROQ_API_KEY` in the process environment or the ignored `.env`. Use the actual local URL/port as `APP_BASE_URL` when testing. Follow [the auth setup guide](AUTH_SETUP.md) for email verification and reset templates. Without auth configuration the welcome page can be previewed but sign-in is unavailable. Answer generation requires a Groq API key.
+Set the following variables in a local, Git-ignored `.env` or your process environment. Use a development Supabase project for local email flows; don’t change a production redirect to localhost.
 
-## Streamlit fallback storage
-
-The SQLite library defaults to `.study-data/library.sqlite3`; override `STUDY_DB_PATH` to place it on a private persistent volume. Use a single Streamlit instance with filesystem permissions restricted to the service account, and back up the database using SQLite backup tooling. Do not deploy this configuration on ephemeral storage or share the live file across replicas. It stores extracted passages, searchable vectors, and filenames, not original upload binaries. A session expiry, browser reload, or logout may require another login; it does not delete the library. There is no automatic migration of legacy UID folders. Use HTTPS, a properly configured email sender and a server-side Groq API key in production.
-
-## Verify
+| Setting | Purpose |
+| --- | --- |
+| `APP_BASE_URL` | Exact origin for this instance. Use `http://127.0.0.1:18700` locally and the public HTTPS origin when hosted. |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Supabase project URL and public anon key for authentication. Do not substitute a service-role key. See [email confirmation and password reset setup](AUTH_SETUP.md). |
+| `GROQ_API_KEY` | Server-side key for generating answers. Not needed to explore the sample shelf. |
+| `NOTANT_ADMIN_USER_ID` | Optional verified Supabase UUID allowed to open `/admin/feedback`. Unset means no administrator. |
+| `NOTANT_FEEDBACK_DB` | Optional **local** SQLite path; defaults to `.study-data/feedback.sqlite3`. No PostgreSQL setup is needed for a local preview. |
+| `NOTANT_FEEDBACK_DATABASE_URL` | Private PostgreSQL connection string for **hosted feedback**. Render sets `NOTANT_FEEDBACK_BACKEND=postgres`; do not use its ephemeral disk for feedback. |
 
 ```sh
-.venv/bin/python -m pip install -r requirements.txt -r requirements-web.txt pytest httpx
-.venv/bin/python -m pytest -q
+python -m uvicorn web.server:app --host 127.0.0.1 --port 18700 --no-access-log
 ```
 
-The suite exercises account and subject isolation, duplicates, selected-file retrieval, session handling and the Streamlit workspace. Provider calls are mocked. For a live acceptance check, use two **test** accounts and synthetic notes with conflicting facts: verify signup and recovery by email, select A then B and compare answers and source passages, then sign in as the second account and confirm their library is empty. Do not use private student documents for the demo.
+Open **http://127.0.0.1:18700**. The welcome page and sample shelf can be explored without live credentials. To test registration and password recovery, allow the exact local URL in your development Supabase project. Disabling Uvicorn access logs keeps one-time email-link tokens out of those logs. Never commit `.env`, database URLs, API keys, or study data.
 
-For the optional custom-web browser checks install `playwright` and Chromium, then run `.venv/bin/python tools/check_web_preview.py` (or set `CHROME_BIN` to your existing Chrome executable). It uses an isolated browser profile, a temporary server and feedback inbox, simulated authentication, and synthetic notes. An explicit `--live-groq` sends only that synthetic question and selected passages to the configured provider.
+## Tests and releases
+
+```sh
+# From the activated virtual environment
+python -m pip install -r requirements-ci.txt
+python -m playwright install chromium
+python -m pytest -q
+python tools/check_web_preview.py
+```
+
+The browser check uses synthetic notes, simulated sign-in, and a temporary feedback inbox at desktop and mobile widths. It does not call Groq by default. The separate browser-storage test can use an installed Chrome via `CHROME_BIN`. The PostgreSQL integration tests run when `NOTANT_TEST_POSTGRES_URL` points to a **disposable local PostgreSQL server** with permission to create test databases. Never point it at production.
+
+[GitHub Actions](https://github.com/RakeshKonkimalla/Notant/actions) runs the tests and browser checks on pushes and pull requests. Only `main` is linked to the public Render service, with automatic deployments configured for **after CI checks pass**. The [deployment guide](docs/deploy.md) covers Render, Supabase, first-release checks and rollback; [`render.yaml`](render.yaml) is the service configuration.
+
+## Code map
+
+| Location | Responsibility |
+| --- | --- |
+| [`web/server.py`](web/server.py), [`web/auth_routes.py`](web/auth_routes.py) | Website entry point, answer and feedback endpoints, sign-in routes and session handling. |
+| [`web/static/local-library.js`](web/static/local-library.js) | On-device import, IndexedDB storage and retrieval restricted to checked files. |
+| [`study.py`](study.py) | Builds the model request and validates answer cards and citation references. |
+| [`web/feedback_store.py`](web/feedback_store.py) | Feedback submission, review state and SQLite/PostgreSQL storage. |
+| [`tests/`](tests/), [`tools/check_web_preview.py`](tools/check_web_preview.py) | Automated tests and the desktop/mobile browser walkthrough. |
+
+**Streamlit fallback:** [`app.py`](app.py) is the earlier pilot, not the deployed website. To run it, install `requirements.txt` and run `python -m streamlit run app.py`. Unlike the website, it keeps its library in server-side SQLite (`.study-data/library.sqlite3`, overridable with `STUDY_DB_PATH`). Data is not automatically migrated between the pilot and the browser shelf.
