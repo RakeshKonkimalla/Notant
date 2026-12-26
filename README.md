@@ -6,7 +6,7 @@ Notant helps students ask questions about **their own course notes**. Choose a s
 
 ## Your first study session
 
-1. **Sign in with a verified email.** Create an account and follow the confirmation link, or use the sample shelf above to explore a collection with prepared answers.
+1. **Sign in with a verified email.** Create an account and follow the confirmation link.
 2. **Choose or create a subject.** For example, create *Physics* to keep lab notes separate from readings for other classes.
 3. **Add your notes.** Drag files onto the **Source shelf** or use the file picker, then click **Save to this browser**. Choosing files only stages them. The website accepts text-based PDFs and UTF-8 `.txt` files, up to **50 MB per file**.
 4. **Check the files you want to use.** Use the filename search to find a reading. A file can stay on the shelf without being included in your next question.
