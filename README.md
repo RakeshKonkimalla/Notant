@@ -1,6 +1,6 @@
 # Notant
 
-**Official website: [notant.onrender.com](https://notant.onrender.com)** · [Try the sample shelf without signing in](https://notant.onrender.com/static/preview/index.html)
+**Official website: [notant.onrender.com](https://notant.onrender.com)**
 
 Notant helps students ask questions about **their own course notes**. Choose a subject, add your PDFs or text files, then check the readings you want to study. Notant searches just those files and presents answers as separate cards with citations you can open and check against the original passages.
 
